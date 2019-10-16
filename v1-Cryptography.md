@@ -9,28 +9,32 @@ version  = 8 digit 0-left-padded ascii string containing version (eg. 00000001)
 salt     = 32 byte password salt for use in key derivation
 iv       = blockSize(allCryptoAlgs) = 40 bytes with v1 algorithms (16+16+8)
 sha      = sha512(magic|version|salt|iv|pt)
-           essentially a checksum of both the unencrypted headers as well as the plaintext
-           which is used to verify we've decrypted correctly and that nothing was tampered with
+           essentially a checksum of both the unencrypted headers as well
+           as the plaintext which is used to verify we've decrypted
+           correctly and that nothing was tampered with
 pt       = the original plain text that was to be protected
 ```
 
 ## Encryption
 
-The encryption of the `(sha|pt)` in the previous section is performed by using several ciphers running in `CBC` mode. In this mode of operation each cipher requires a key (`k`) and an initialization vector (`iv`).
+The encryption of the `(sha|pt)` in the previous section is performed with several ciphers running in `CBC` mode using pkcs7 padding. In this mode of operation each cipher requires a key (`k`) and an initialization vector (`iv`).
 
-The ciphers (in proper encryption order) chosen for v1 are note below. (ks = keysize, bs = blocksize)
+The ciphers (in proper encryption order) chosen for v1 are noted below.
 
 ```text
 AES      ks=32, bs=16
 Camellia ks=32, bs=16
 CAST5    ks=16, bs=8
+(ks = keysize, bs = blocksize)
 ```
 
 This means that `k` for v1 should be of length 80 bytes, and `iv` should be 40 bytes. Each cipher should use `ks` bytes of `k` in order (never overlapping), and similarly should use `bs` bytes of `iv`.
 
+These ciphers are run in order on the `(sha|pt)`.
+
 ## Decryption
 
-In order to decrypt, derive the key using the `salt` from within the payload and the user's passphrase. Run the ciphers in reverse order using `iv` from the payload.
+In order to decrypt, derive the key using the `salt` from within the payload and the user's passphrase. Run the ciphers in reverse order (in CBC mode, pkcs7 unpadding) using `iv` from the payload.
 
 The most important part of decryption is to verify the sha512 to ensure both that the user supplied the correct password and that the payload was not tampered with.
 
