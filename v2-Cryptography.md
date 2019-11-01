@@ -4,28 +4,28 @@
 
 ```text
 singleuser (user's derived key is the master key):
-magic|version|0|s1|iv1|(sha|pt)
+magic|version|0000|s1|iv1|(sha|pt)
 
 () = encrypted with user's key
 
 multiuser (user's derived key decrypts the master key):
-magic|version|nusers|u1|s1|iv1|u2|s2|iv2|ivm|[mk]|<mk>|(sha|pt)
+magic|version|nusers|u1|s1|iv1|(mk)|u2|s2|iv2|(mk)|ivm|(sha|pt)
 
-[] = encrypted with user1's key aes_cbc(iv1, scrypt(s1,password)) = mk
-<> = same as above except replace 1 by 2
-() = encrypted with the master key aes_cbc(ivm, mk) = sha|pt
-*Note: In multiuser mode each additional user creates 32(u1)+32(iv1)+32(s1) bytes of overhead
+() = encrypted, each mk is encrypted using user's pieces: cbc(ivN, keyN)
+     the mk is then used with ivm to encrypt the payload: (sha|pt) = cbc(ivm, mk)
+*Note: In multiuser mode each additional user creates 32(u1)+32(iv1)+32(s1)+80(mk) bytes of overhead
 
 magic    = hardcoded ascii string "blobpass" for payload identification
-version  = 8 digit 0-left-padded ascii string containing version (eg. 00000001)
+version  = 4 digit 0-left-padded ascii string containing version (eg. 0001)
+nUsers   = 4 digit 0-left-padded ascii string containing nUsers  (eg. 0002)
 u1|u2    = sha256 hash of a "username" identifying the user
 s1|s2    = 32 byte password salt for use in key derivation (1 per user)
 ivm      = blockSize(allCryptoAlgs) = 40 bytes with v1 algorithms (16+16+8)
            cryptographic nonce for each user
 iv1|iv2  = the same as ivm, just specific to each user
 mk       = the encrypted master key and iv used to decrypt the [sha|pt]
-sha      = single: sha512(magic|version|0|salt|iv|pt)
-           multi:  sha512(magic|version|nusers|u1|s1|iv1|u2|s2|iv2|ivm|<mk>|[mk]|pt)
+sha      = single: sha512(magic|version|0000|salt|iv|pt)
+           multi:  sha512(magic|version|nusers|u1|s1|iv1|(mk)|u2|s2|iv2|(mk)|ivm|pt)
            essentially a checksum of both the unencrypted headers as well
            as the plaintext which is used to verify we've decrypted
            correctly and that nothing was tampered with
@@ -34,7 +34,7 @@ pt       = the original plain text that was to be protected
 
 ## Encryption
 
-The encryption of both the `(mk)` and `[sha|pt]` in the previous section is performed with several ciphers running in `CBC` mode. Because `(mk)` should always be a multiple of the block sizes of the ciphers, no padding is necessary. For `[sha|pt]` it uses pkcs7 padding. In this mode of operation each cipher requires a key (`k`) and an initialization vector (`iv`).
+The encryption of both the `(mk)` and `(sha|pt)` in the previous section is performed with several ciphers running in `CBC` mode. Because `(mk)` should always be a multiple of the block sizes of the ciphers, no padding is necessary. For `(sha|pt)` it uses pkcs7 padding. In this mode of operation each cipher requires a key (`k`) and an initialization vector (`iv`).
 
 The ciphers (in proper encryption order) chosen for v1 are noted below.
 
